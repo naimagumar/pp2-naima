@@ -1,349 +1,213 @@
 
 import pygame
-import sys
-from datetime import datetime
-from tools import DrawingTools
 
 pygame.init()
 
 # Window settings
-WIDTH = 1000
-HEIGHT = 700
-TOOLBAR_HEIGHT = 100
+WIDTH = 900
+HEIGHT = 600
+TOOLBAR_HEIGHT = 80
 
 screen = pygame.display.set_mode((WIDTH, HEIGHT))
 pygame.display.set_caption("Paint Application")
 
+clock = pygame.time.Clock()
+
 # Colors
 WHITE = (255, 255, 255)
 BLACK = (0, 0, 0)
-GRAY = (210, 210, 210)
-DARK_GRAY = (100, 100, 100)
 RED = (255, 0, 0)
-GREEN = (0, 180, 0)
-BLUE = (0, 100, 255)
-YELLOW = (255, 220, 0)
-PINK = (255, 100, 180)
-PURPLE = (150, 50, 200)
+GREEN = (0, 200, 0)
+BLUE = (0, 0, 255)
+YELLOW = (255, 255, 0)
+PURPLE = (160, 32, 240)
+ORANGE = (255, 140, 0)
+PINK = (255, 105, 180)
 
-# Fonts
-font = pygame.font.SysFont("Arial", 20)
-small_font = pygame.font.SysFont("Arial", 16)
-
-# Canvas
+# Create drawing canvas
 canvas = pygame.Surface((WIDTH, HEIGHT - TOOLBAR_HEIGHT))
 canvas.fill(WHITE)
 
-tools = DrawingTools()
+# Available tools
+tool = "pencil"
 
-current_tool = "Pencil"
+# Selected color
+color = BLACK
+
+# Drawing settings
 drawing = False
 start_pos = None
 last_pos = None
+current_pos = None
 
-# Text tool variables
-text_active = False
-text_position = None
-text_content = ""
+# Brush size
+brush_size = 5
 
-text_font = pygame.font.SysFont("Arial", 24)
-
-# Toolbar buttons
-tool_buttons = [
-    ("Pencil", pygame.Rect(10, 10, 85, 30)),
-    ("Line", pygame.Rect(105, 10, 85, 30)),
-    ("Rectangle", pygame.Rect(200, 10, 100, 30)),
-    ("Circle", pygame.Rect(310, 10, 85, 30)),
-    ("Square", pygame.Rect(405, 10, 85, 30)),
-    ("Triangle", pygame.Rect(500, 10, 90, 30)),
-    ("Equilateral", pygame.Rect(600, 10, 105, 30)),
-    ("Rhombus", pygame.Rect(715, 10, 90, 30)),
-    ("Eraser", pygame.Rect(815, 10, 80, 30)),
-    ("Fill", pygame.Rect(905, 10, 80, 30)),
-    ("Text", pygame.Rect(10, 50, 80, 30))
-]
+# Font
+font = pygame.font.SysFont(None, 25)
 
 # Color buttons
-color_buttons = [
-    (BLACK, pygame.Rect(110, 50, 25, 25)),
-    (RED, pygame.Rect(145, 50, 25, 25)),
-    (GREEN, pygame.Rect(180, 50, 25, 25)),
-    (BLUE, pygame.Rect(215, 50, 25, 25)),
-    (YELLOW, pygame.Rect(250, 50, 25, 25)),
-    (PINK, pygame.Rect(285, 50, 25, 25)),
-    (PURPLE, pygame.Rect(320, 50, 25, 25))
+colors = [
+    (BLACK, 10),
+    (RED, 55),
+    (GREEN, 100),
+    (BLUE, 145),
+    (YELLOW, 190),
+    (PURPLE, 235),
+    (ORANGE, 280),
+    (PINK, 325)
 ]
 
-brush_buttons = [
-    (2, pygame.Rect(370, 50, 45, 25)),
-    (5, pygame.Rect(420, 50, 45, 25)),
-    (10, pygame.Rect(470, 50, 45, 25))
-]
-
-clock = pygame.time.Clock()
 running = True
-
-
-def draw_toolbar():
-    pygame.draw.rect(screen, GRAY, (0, 0, WIDTH, TOOLBAR_HEIGHT))
-
-    for name, rect in tool_buttons:
-        color = BLUE if current_tool == name else WHITE
-        pygame.draw.rect(screen, color, rect)
-        pygame.draw.rect(screen, DARK_GRAY, rect, 1)
-
-        label = small_font.render(name, True, BLACK)
-        screen.blit(label, label.get_rect(center=rect.center))
-
-    for color, rect in color_buttons:
-        pygame.draw.rect(screen, color, rect)
-        pygame.draw.rect(screen, BLACK, rect, 1)
-
-        if tools.color == color:
-            pygame.draw.rect(screen, BLUE, rect, 3)
-
-    for size, rect in brush_buttons:
-        color = BLUE if tools.brush_size == size else WHITE
-        pygame.draw.rect(screen, color, rect)
-        pygame.draw.rect(screen, BLACK, rect, 1)
-
-        label = small_font.render(str(size), True, BLACK)
-        screen.blit(label, label.get_rect(center=rect.center))
-
-    info = small_font.render(
-        "Brush: 1=2px  2=5px  3=10px | Ctrl+S: Save",
-        True,
-        BLACK
-    )
-    screen.blit(info, (550, 55))
-
-
-def draw_preview():
-    if not drawing or start_pos is None:
-        return
-
-    mouse_pos = pygame.mouse.get_pos()
-
-    if mouse_pos[1] < TOOLBAR_HEIGHT:
-        return
-
-    canvas_end = (mouse_pos[0], mouse_pos[1] - TOOLBAR_HEIGHT)
-
-    preview_color = tools.color
-
-    if current_tool == "Line":
-        pygame.draw.line(
-            screen,
-            preview_color,
-            (start_pos[0], start_pos[1] + TOOLBAR_HEIGHT),
-            mouse_pos,
-            tools.brush_size
-        )
-
-    elif current_tool == "Rectangle":
-        rect = pygame.Rect(start_pos, (
-            canvas_end[0] - start_pos[0],
-            canvas_end[1] - start_pos[1]
-        ))
-        rect.normalize()
-
-        if rect.width > 0 and rect.height > 0:
-            pygame.draw.rect(
-                screen,
-                preview_color,
-                (rect.x, rect.y + TOOLBAR_HEIGHT,
-                 rect.width, rect.height),
-                tools.brush_size
-            )
-
-    elif current_tool == "Circle":
-        radius = int(
-            ((canvas_end[0] - start_pos[0]) ** 2 +
-             (canvas_end[1] - start_pos[1]) ** 2) ** 0.5
-        )
-
-        pygame.draw.circle(
-            screen,
-            preview_color,
-            (start_pos[0], start_pos[1] + TOOLBAR_HEIGHT),
-            radius,
-            tools.brush_size
-        )
-
 
 while running:
 
-    # Draw canvas and toolbar
-    screen.fill(WHITE)
-    screen.blit(canvas, (0, TOOLBAR_HEIGHT))
-    draw_toolbar()
-
-    # Text preview
-    if text_active:
-        preview = text_font.render(text_content + "|", True, tools.color)
-        screen.blit(
-            preview,
-            (text_position[0], text_position[1] + TOOLBAR_HEIGHT)
-        )
-
-    draw_preview()
-
-    pygame.display.flip()
+    # Mouse position
+    mouse_pos = pygame.mouse.get_pos()
 
     for event in pygame.event.get():
 
+        # Close application
         if event.type == pygame.QUIT:
             running = False
 
-        # Keyboard events
-        if event.type == pygame.KEYDOWN:
-
-            if event.key == pygame.K_ESCAPE:
-                if text_active:
-                    text_active = False
-                    text_content = ""
-
-            elif text_active:
-                if event.key == pygame.K_RETURN:
-                    text_surface = text_font.render(
-                        text_content, True, tools.color
-                    )
-                    canvas.blit(text_surface, text_position)
-                    text_active = False
-                    text_content = ""
-
-                elif event.key == pygame.K_BACKSPACE:
-                    text_content = text_content[:-1]
-
-                elif event.unicode.isprintable():
-                    text_content += event.unicode
-
-            elif event.key == pygame.K_1:
-                tools.set_brush_size(2)
-
-            elif event.key == pygame.K_2:
-                tools.set_brush_size(5)
-
-            elif event.key == pygame.K_3:
-                tools.set_brush_size(10)
-
-            elif event.key == pygame.K_s and (
-                pygame.key.get_mods() & pygame.KMOD_CTRL
-            ):
-                filename = datetime.now().strftime(
-                    "drawing_%Y%m%d_%H%M%S.png"
-                )
-                pygame.image.save(canvas, filename)
-                print("Saved:", filename)
-
-        # Mouse click
+        # Mouse button pressed
         if event.type == pygame.MOUSEBUTTONDOWN:
 
-            mouse_x, mouse_y = event.pos
+            x, y = event.pos
 
-            # Toolbar area
-            if mouse_y < TOOLBAR_HEIGHT:
+            # Check toolbar buttons
+            if y < TOOLBAR_HEIGHT:
 
-                for name, rect in tool_buttons:
-                    if rect.collidepoint(event.pos):
-                        current_tool = name
-                        text_active = False
+                # Select colors
+                for c, button_x in colors:
+                    if button_x <= x <= button_x + 35:
+                        if 10 <= y <= 45:
+                            color = c
 
-                for color, rect in color_buttons:
-                    if rect.collidepoint(event.pos):
-                        tools.set_color(color)
+                # Select tools
+                if 400 <= x <= 470:
+                    tool = "pencil"
 
-                for size, rect in brush_buttons:
-                    if rect.collidepoint(event.pos):
-                        tools.set_brush_size(size)
+                elif 480 <= x <= 550:
+                    tool = "rectangle"
 
-            # Canvas area
+                elif 560 <= x <= 630:
+                    tool = "circle"
+
+                elif 640 <= x <= 710:
+                    tool = "eraser"
+
             else:
-                canvas_pos = (
-                    mouse_x,
-                    mouse_y - TOOLBAR_HEIGHT
-                )
+                # Start drawing
+                drawing = True
+                start_pos = (x, y - TOOLBAR_HEIGHT)
+                last_pos = start_pos
+                current_pos = start_pos
 
-                if current_tool == "Text":
-                    text_active = True
-                    text_position = canvas_pos
-                    text_content = ""
+        # Mouse button released
+        if event.type == pygame.MOUSEBUTTONUP:
 
-                elif current_tool == "Fill":
-                    tools.flood_fill(canvas, canvas_pos)
+            if drawing:
 
-                else:
-                    drawing = True
-                    start_pos = canvas_pos
-                    last_pos = canvas_pos
+                x, y = event.pos
+                end_pos = (x, y - TOOLBAR_HEIGHT)
 
-        # Mouse movement while drawing
-        if event.type == pygame.MOUSEMOTION and drawing:
-
-            mouse_x, mouse_y = event.pos
-
-            if mouse_y >= TOOLBAR_HEIGHT:
-                current_pos = (
-                    mouse_x,
-                    mouse_y - TOOLBAR_HEIGHT
-                )
-
-                if current_tool == "Pencil":
-                    tools.draw_pencil(
-                        canvas,
-                        last_pos,
-                        current_pos
+                # Draw rectangle
+                if tool == "rectangle":
+                    rect = pygame.Rect(
+                        start_pos[0],
+                        start_pos[1],
+                        end_pos[0] - start_pos[0],
+                        end_pos[1] - start_pos[1]
                     )
 
-                elif current_tool == "Eraser":
-                    tools.erase(
-                        canvas,
-                        last_pos,
-                        current_pos
+                    rect.normalize()
+                    pygame.draw.rect(canvas, color, rect, 3)
+
+                # Draw circle
+                elif tool == "circle":
+                    dx = end_pos[0] - start_pos[0]
+                    dy = end_pos[1] - start_pos[1]
+
+                    radius = int((dx ** 2 + dy ** 2) ** 0.5)
+
+                    pygame.draw.circle(
+                        canvas, color, start_pos, radius, 3
+                    )
+
+            drawing = False
+            last_pos = None
+
+        # Mouse movement
+        if event.type == pygame.MOUSEMOTION and drawing:
+
+            x, y = event.pos
+
+            if y >= TOOLBAR_HEIGHT:
+
+                current_pos = (x, y - TOOLBAR_HEIGHT)
+
+                # Pencil drawing
+                if tool == "pencil":
+                    pygame.draw.line(
+                        canvas, color, last_pos,
+                        current_pos, brush_size
+                    )
+
+                # Eraser
+                elif tool == "eraser":
+                    pygame.draw.line(
+                        canvas, WHITE, last_pos,
+                        current_pos, 20
                     )
 
                 last_pos = current_pos
 
-        # Mouse release
-        if event.type == pygame.MOUSEBUTTONUP and drawing:
+    # Draw background
+    screen.fill((200, 200, 200))
 
-            mouse_x, mouse_y = event.pos
+    # Draw toolbar
+    pygame.draw.rect(
+        screen, (220, 220, 220),
+        (0, 0, WIDTH, TOOLBAR_HEIGHT)
+    )
 
-            if mouse_y >= TOOLBAR_HEIGHT:
-                end_pos = (
-                    mouse_x,
-                    mouse_y - TOOLBAR_HEIGHT
-                )
+    # Draw color buttons
+    for c, button_x in colors:
+        pygame.draw.rect(
+            screen, c,
+            (button_x, 10, 35, 35)
+        )
 
-                if current_tool == "Line":
-                    tools.draw_line(canvas, start_pos, end_pos)
+    # Draw tool buttons
+    tools = [
+        ("Pencil", 400),
+        ("Rect", 480),
+        ("Circle", 560),
+        ("Eraser", 640)
+    ]
 
-                elif current_tool == "Rectangle":
-                    tools.draw_rectangle(canvas, start_pos, end_pos)
+    for name, x in tools:
+        pygame.draw.rect(
+            screen, WHITE,
+            (x, 10, 70, 35)
+        )
 
-                elif current_tool == "Circle":
-                    tools.draw_circle(canvas, start_pos, end_pos)
+        text = font.render(name, True, BLACK)
+        screen.blit(text, (x + 5, 20))
 
-                elif current_tool == "Square":
-                    tools.draw_square(canvas, start_pos, end_pos)
+    # Show selected tool
+    tool_text = font.render(
+        "Tool: " + tool, True, BLACK
+    )
+    screen.blit(tool_text, (740, 20))
 
-                elif current_tool == "Triangle":
-                    tools.draw_triangle(canvas, start_pos, end_pos)
+    # Display canvas
+    screen.blit(canvas, (0, TOOLBAR_HEIGHT))
 
-                elif current_tool == "Equilateral":
-                    tools.draw_equilateral_triangle(
-                        canvas, start_pos, end_pos
-                    )
-
-                elif current_tool == "Rhombus":
-                    tools.draw_rhombus(canvas, start_pos, end_pos)
-
-            drawing = False
-            start_pos = None
-            last_pos = None
+    pygame.display.update()
 
     clock.tick(60)
 
-
 pygame.quit()
-sys.exit()
